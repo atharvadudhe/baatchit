@@ -37,7 +37,7 @@ export default function VideoMeetComponent() {
 
   let [screen, setScreen] = useState();
 
-  let [showModal, setModal] = useState(true);
+  let [showModal, setModal] = useState(false);
 
   let [screenAvailable, setScreenAvailable] = useState();
 
@@ -51,7 +51,7 @@ export default function VideoMeetComponent() {
 
   let [username, setUsername] = useState("");
 
-  const videoRef = useRef([]);
+  // const videoRef = useRef([]);
 
   let [videos, setVideos] = useState([]);
 
@@ -353,39 +353,65 @@ export default function VideoMeetComponent() {
             }
           };
 
-          // Use modern ontrack handler and addTrack; keep addStream fallback
+          // connections[socketListId].ontrack = (event) => {
+          //   const remoteStream = event.streams && event.streams[0];
+          //   console.log("RECEIVED TRACK FOR:", socketListId, remoteStream);
+
+          //   let videoExists = videoRef.current.find(
+          //     (video) => video.socketId === socketListId
+          //   );
+
+          //   if (videoExists) {
+          //     setVideos((videos) => {
+          //       const updatedVideos = videos.map((video) =>
+          //         video.socketId === socketListId
+          //           ? { ...video, stream: remoteStream }
+          //           : video
+          //       );
+          //       // videoRef.current = updatedVideos;
+          //       return updatedVideos;
+          //     });
+          //   } else {
+          //     let newVideo = {
+          //       socketId: socketListId,
+          //       stream: remoteStream,
+          //       autoplay: true,
+          //       playsinline: true,
+          //     };
+
+          //     setVideos((videos) => {
+          //       const updatedVideos = [...videos, newVideo];
+          //       // videoRef.current = updatedVideos;
+          //       return updatedVideos;
+          //     });
+          //   }
+          // };
+
           connections[socketListId].ontrack = (event) => {
-            const remoteStream = event.streams && event.streams[0];
-            console.log("RECEIVED TRACK FOR:", socketListId, remoteStream);
+            const remoteStream = event.streams?.[0];
+            if (!remoteStream) return;
 
-            let videoExists = videoRef.current.find(
-              (video) => video.socketId === socketListId
-            );
+            setVideos((prevVideos) => {
+              const alreadyExists = prevVideos.some(
+                (v) => v.socketId === socketListId
+              );
 
-            if (videoExists) {
-              setVideos((videos) => {
-                const updatedVideos = videos.map((video) =>
-                  video.socketId === socketListId
-                    ? { ...video, stream: remoteStream }
-                    : video
+              if (alreadyExists) {
+                return prevVideos.map((v) =>
+                  v.socketId === socketListId
+                    ? { ...v, stream: remoteStream }
+                    : v
                 );
-                videoRef.current = updatedVideos;
-                return updatedVideos;
-              });
-            } else {
-              let newVideo = {
-                socketId: socketListId,
-                stream: remoteStream,
-                autoplay: true,
-                playsinline: true,
-              };
+              }
 
-              setVideos((videos) => {
-                const updatedVideos = [...videos, newVideo];
-                videoRef.current = updatedVideos;
-                return updatedVideos;
-              });
-            }
+              return [
+                ...prevVideos,
+                {
+                  socketId: socketListId,
+                  stream: remoteStream,
+                },
+              ];
+            });
           };
 
           if (window.localStream !== undefined && window.localStream !== null) {
@@ -415,7 +441,7 @@ export default function VideoMeetComponent() {
         });
 
         if (id === socketIdRef.current) {
-            for (let id2 in connections) {
+          for (let id2 in connections) {
             if (id2 === socketIdRef.current) continue;
 
             try {
@@ -523,8 +549,9 @@ export default function VideoMeetComponent() {
   };
 
   let sendMessage = () => {
-    console.log(socketRef.current);
-    socketRef.current.emit("chat-message", message, username);
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage) return;
+    socketRef.current.emit("chat-message", trimmedMessage, username);
     setMessage("");
   };
 
@@ -582,6 +609,14 @@ export default function VideoMeetComponent() {
     window.localStream.getVideoTracks().forEach((track) => {
       track.enabled = enabled;
     });
+  };
+
+  const getGridColumns = (count) => {
+    if (count <= 1) return "1fr";
+    if (count === 2) return "1fr 1fr";
+    if (count <= 4) return "1fr 1fr";
+    if (count <= 6) return "1fr 1fr 1fr";
+    return "repeat(4, 1fr)";
   };
 
   return (
@@ -651,7 +686,7 @@ export default function VideoMeetComponent() {
                 zIndex: 10,
               }}
             >
-              <Box sx={{ position: "relative", height: "100%" }}>
+              {/* <Box sx={{ position: "relative", height: "100%" }}>
                 <Typography variant="h5">Chat</Typography>
 
                 <Box sx={{ overflowY: "auto", mt: 2 }}>
@@ -679,7 +714,71 @@ export default function VideoMeetComponent() {
                   <TextField
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") sendMessage();
+                    }}
                     label="Enter Your chat"
+                    fullWidth
+                  />
+                  <Button variant="contained" onClick={sendMessage}>
+                    Send
+                  </Button>
+                </Box>
+              </Box> */}
+              <Box
+                sx={{
+                  position: "absolute",
+                  height: "90vh",
+                  right: 0,
+                  backgroundColor: "#ffffff",
+                  borderRadius: "10px",
+                  width: "30vw",
+                  padding: "16px",
+                  zIndex: 10,
+                  display: "flex",
+                  flexDirection: "column",
+                }}
+              >
+                {/* Header */}
+                <Typography variant="h5" sx={{ mb: 1 }}>
+                  Chat
+                </Typography>
+
+                {/* Messages */}
+                <Box
+                  sx={{
+                    flex: 1,
+                    overflowY: "auto",
+                    paddingRight: "8px",
+                    mb: 1,
+                  }}
+                >
+                  {messages.length ? (
+                    messages.map((item, index) => (
+                      <Box
+                        key={index}
+                        sx={{
+                          mb: 2,
+                          wordBreak: "break-word",
+                        }}
+                      >
+                        <Typography sx={{ fontWeight: "bold" }}>
+                          {item.sender}
+                        </Typography>
+                        <Typography>{item.data}</Typography>
+                      </Box>
+                    ))
+                  ) : (
+                    <Typography>No messages yet</Typography>
+                  )}
+                </Box>
+
+                {/* Input */}
+                <Box sx={{ display: "flex", gap: 1 }}>
+                  <TextField
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    label="Type a message"
                     fullWidth
                   />
                   <Button variant="contained" onClick={sendMessage}>
@@ -695,6 +794,10 @@ export default function VideoMeetComponent() {
               width: "100vw",
               bottom: 0,
               textAlign: "center",
+              zIndex: 4, 
+              background: "rgba(0,0,0,0.6)",
+              backdropFilter: "blur(8px)",
+              padding: "8px 0",
             }}
           >
             <IconButton onClick={handleVideo} sx={{ color: "white" }}>
@@ -737,7 +840,7 @@ export default function VideoMeetComponent() {
             </Badge>
           </Box>
 
-          <video
+          {/* <video
             ref={localVideoref}
             autoPlay
             muted
@@ -748,8 +851,76 @@ export default function VideoMeetComponent() {
               left: 0,
               borderRadius: "20px",
             }}
+          /> */}
+
+          {/* LOCAL VIDEO (PIP) */}
+          <video
+            ref={localVideoref}
+            autoPlay
+            muted
+            playsInline
+            style={{
+              position: "absolute",
+              bottom: "90px",
+              left: "20px",
+              width: "220px",
+              height: "140px",
+              borderRadius: "12px",
+              objectFit: "cover",
+              boxShadow: "0 8px 20px rgba(0,0,0,0.5)",
+              zIndex: 3,
+            }}
           />
+
+          {/* REMOTE VIDEO GRID */}
           <Box
+            sx={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: "90px",
+              display: "grid",
+              gridTemplateColumns: getGridColumns(videos.length),
+              gridAutoRows: "1fr", 
+              gap: "10px",
+              padding: "10px",
+              zIndex: 1,
+              overflow: "hidden",
+            }}
+          >
+            {videos.map((video) => (
+              <Box
+                key={video.socketId}
+                sx={{
+                  width: "100%",
+                  height: "100%",
+                  overflow: "hidden",
+                  borderRadius: "12px",
+                }}
+              >
+                <video
+                  data-socket={video.socketId}
+                  ref={(ref) => {
+                    if (ref && video.stream) {
+                      ref.srcObject = video.stream;
+                    }
+                  }}
+                  autoPlay
+                  playsInline
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: videos.length === 1 ? "contain" : "cover",
+                    borderRadius: "12px",
+                    backgroundColor: "black",
+                  }}
+                />
+              </Box>
+            ))}
+          </Box>
+
+          {/* <Box
             sx={{
               display: "flex",
               padding: "10px",
@@ -775,7 +946,7 @@ export default function VideoMeetComponent() {
                 />
               </div>
             ))}
-          </Box>
+          </Box> */}
         </Box>
       )}
     </div>
